@@ -1,0 +1,77 @@
+<!doctype html><meta charset="utf-8"><title>Publish a QNS website</title>
+<h1>Associer stonks.q à ton site</h1>
+<form id="form"><label>QNS website name <input id="name" value="stonks.q" readonly required></label>
+<label>Website bucket <input id="bucket" value="stonks" readonly required></label>
+<button>Signer avec mon wallet</button></form>
+<p id="result" role="status"></p>
+<script>'use strict';
+
+// QNS Web Sites publication format v1. Only EVM authority keys are supported.
+const QWeb = (() => {
+  const namePattern = /^[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.q$/;
+  function recordURL(owner, name) {
+    if (!/^0x[0-9a-f]{40}$/i.test(owner) || !namePattern.test(name)) {
+      throw new Error('Unsupported QNS authority or name.');
+    }
+    return 'https://qweb-' + owner.toLowerCase() + '.qstorage.quilibrium.com/' + name + '.json';
+  }
+  function message(name, origin, expires) {
+    if (!namePattern.test(name) || !/^https:\/\/[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.qstorage\.quilibrium\.com$/.test(origin)
+        || !Number.isSafeInteger(expires)) throw new Error('Invalid QStorage route.');
+    return ['QNS Web Sites v1', 'Name: ' + name, 'Origin: ' + origin, 'Expires: ' + expires].join('\n');
+  }
+  async function readJSON(url) {
+    const response = await fetch(url, {credentials:'omit', redirect:'error', cache:'no-store', signal:AbortSignal.timeout(12000)});
+    if (!response.ok) throw new Error('QNS or QStorage record unavailable (' + response.status + ').');
+    return response.json();
+  }
+  async function resolve(input, read = readJSON, verify = ethers.verifyMessage) {
+    const url = new URL(input);
+    const name = url.hostname;
+    if (!['http:', 'https:'].includes(url.protocol) || url.username || url.password || url.port || !namePattern.test(name)) {
+      throw new Error('Enter a .q website address.');
+    }
+    const label = name.slice(0, -2);
+    const data = await read('https://names.quilibrium.com/resolve/' + label);
+    if (data.header?.name !== label || data.header.parent !== null) throw new Error('QNS name unavailable.');
+    const owner = data.header.authorityKey;
+    const route = await read(recordURL(owner, name));
+    if (route.name !== name || route.expires <= Date.now()/1000) throw new Error('Missing or expired website record.');
+    const signer = verify(message(name, route.origin, route.expires), route.signature);
+    if (signer.toLowerCase() !== owner.toLowerCase()) throw new Error('Website signature does not match the current QNS owner.');
+    const target = new URL(route.origin);
+    target.pathname = url.pathname;
+    target.search = url.search;
+    target.hash = url.hash;
+    return target.href;
+  }
+  return {message, recordURL, resolve};
+})();
+if (typeof module !== 'undefined') module.exports = QWeb;
+</script><script>'use strict';
+const field = id => document.getElementById(id);
+field('form').addEventListener('submit', async event => {
+  event.preventDefault();
+  const result = field('result');
+  try {
+    const name = field('name').value.trim().toLowerCase();
+    const bucket = field('bucket').value.trim().toLowerCase();
+    const origin = 'https://' + bucket + '.qstorage.quilibrium.com';
+    const expires = Math.floor(Date.now()/1000) + 90 * 86400;
+    const message = QWeb.message(name, origin, expires);
+    if (!window.ethereum) throw new Error('Open this page with your QNS owner wallet enabled.');
+    const [owner] = await window.ethereum.request({method:'eth_requestAccounts'});
+    if (owner?.toLowerCase() !== '0x8b7882f2d031c3cb78f63be493be05ac65eb9802') throw new Error('Sélectionne le compte propriétaire de stonks.q dans ton wallet.');
+    const url = QWeb.recordURL(owner, name);
+    const hex = Array.from(new TextEncoder().encode(message), byte => byte.toString(16).padStart(2, '0')).join('');
+    const signature = await window.ethereum.request({method:'personal_sign', params:['0x' + hex, owner]});
+    const json = JSON.stringify({name, origin, expires, signature}, null, 2);
+    const link = document.createElement('a');
+    link.download = name + '.json';
+    link.href = URL.createObjectURL(new Blob([json], {type:'application/json'}));
+    link.click();
+    setTimeout(() => URL.revokeObjectURL(link.href), 1000);
+    result.textContent = 'Publish the downloaded JSON at ' + url + ' using the wallet that currently owns the QNS name. Renew it before ' + new Date(expires*1000).toISOString().slice(0,10) + '.';
+  } catch (error) { result.textContent = error.message; }
+});
+</script>
