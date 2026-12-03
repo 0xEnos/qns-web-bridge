@@ -1,23 +1,29 @@
 {
   "manifest_version": 3,
   "name": "QNS Web Sites",
-  "version": "0.7.0",
-  "description": "Open packaged Quilibrium .q websites in Brave.",
+  "version": "0.8.0",
+  "description": "Open owner-signed QStorage websites from QNS names.",
   "icons": {
     "16": "icon16.png",
     "32": "icon32.png",
     "48": "icon48.png",
     "128": "icon128.png"
   },
-  "permissions": ["declarativeNetRequestWithHostAccess"],
+  "permissions": [
+    "declarativeNetRequestWithHostAccess"
+  ],
   "host_permissions": [
-    "http://obscura.q/*",
-    "https://obscura.q/*",
-    "https://0xenos.qstorage.quilibrium.com/*"
+    "*://*.q/*",
+    "https://names.quilibrium.com/*",
+    "https://*.qstorage.quilibrium.com/*"
   ],
   "declarative_net_request": {
     "rule_resources": [
-      {"id": "q_sites", "enabled": true, "path": "redirect_rules.json"}
+      {
+        "id": "q_sites",
+        "enabled": true,
+        "path": "redirect_rules.json"
+      }
     ]
   },
   "action": {
@@ -26,5 +32,15 @@
   },
   "background": {
     "service_worker": "background.js"
-  }
+  },
+  "web_accessible_resources": [
+    {
+      "resources": [
+        "resolve.html"
+      ],
+      "matches": [
+        "<all_urls>"
+      ]
+    }
+  ]
 }

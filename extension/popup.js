@@ -27,10 +27,6 @@ $('open-form').addEventListener('submit', async event => {
   event.preventDefault();
   try {
     const name = normalizeName($('open-name').value);
-    const sites = await new Promise(resolve => {
-      chrome.runtime.sendMessage({type: 'sites'}, response => resolve(response?.sites || []));
-    });
-    if (!sites.includes(name)) throw new Error('This site is not included in this extension version yet.');
     await chrome.tabs.create({url: 'https://' + name + '/'});
     window.close();
   } catch (error) { setStatus(error.message); }

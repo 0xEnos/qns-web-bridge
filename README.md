@@ -1,69 +1,31 @@
 # QNS Web Sites for Brave
+Load the unpacked `extension/` folder in brave://extensions with developer mode enabled.
+Open a full address such as `https://example.q/` or use the popup. The address bar changes
+to the site's public HTTPS QStorage URL. Visitors need no wallet, local service, paid VM,
+or changes to DNS or certificates.
 
-Open the supported Quilibrium `.q` website `obscura.q` in Brave with this
-extension. This version uses a small, built-in redirect and needs no Python
-bridge, local certificate, local name mapping, Proxima service, or account.
+## Publish a website
+1. Host the website at the root of a public QStorage website bucket and verify that its HTTPS address serves your site.
+2. To run the signing page on an HTTPS origin you control, upload `publisher/index.html`, `publisher/publish.js` and `extension/qweb.js` together in one directory. Open the page with the wallet owning your QNS name.
+3. Enter the name and website bucket. Sign the displayed wallet message and download the JSON. This is a message signature, not a blockchain transaction.
+4. Upload the JSON to the exact public QStorage URL shown on the signing page. The directory bucket is `qweb-<lowercase owner wallet including 0x>` and the object key is the full name plus `.json`. You need write access to that bucket. Use a QStorage HTTPS endpoint that serves the object directly.
+5. Test in another Brave profile with only the extension. Renew before the 90-day expiry. After an ownership transfer the new owner publishes a fresh record in their own bucket.
 
-## Install
+This is an extension-specific convention. It trusts the official HTTPS QNS resolver at
+names.quilibrium.com to identify the current authority of the bare name. Only top-level
+names with a 20-byte Ethereum authority key are supported. A registered name by itself
+does not identify a website. Anyone controlling the matching directory bucket can withhold
+a record or replay a previously signed, still-valid record but cannot sign a new route
+for someone else's wallet. If another party has reserved your directory bucket, publication
+using this convention is unavailable. Visitors use public QNS and QStorage HTTPS services.
 
-1. Download the repository ZIP from GitHub and extract it.
-2. In Brave, open `brave://extensions` and enable **Developer mode**.
-3. Choose **Load unpacked** and select the `extension/` folder.
-4. Enter `https://obscura.q` in the address bar, or open the extension popup
-   and choose **obscura.q**.
+The original packaged shortcut for obscura.q still opens 0xenos.qstorage.quilibrium.com.
+That legacy shortcut takes precedence and does not exercise the signed lookup.
 
-The address bar changes to `https://0xenos.qstorage.quilibrium.com`. The
-extension redirects the exact `obscura.q` main-page navigation to that public
-QStorage HTTPS origin. Page paths, query strings, and fragments are preserved.
-Other browser traffic is not redirected.
+## Verification
+Run `node tests/test_extension_routes.js` for route and signature checks.
+Run `python3 tests/extension_only_acceptance.py` with Brave and aiohttp installed for the
+legacy live website smoke test. A real end-to-end signed publication also requires a
+current owner's signature and public QStorage record.
 
-## What other people can see
-
-Anyone can view the public Obscura site from their own computer by installing
-this extension and opening `obscura.q`. They do not need to be on your device,
-use your GitHub account, or run a service on your computer. They can also open
-the public QStorage address directly in an ordinary browser.
-
-The extension does **not** publish a visitor's own website, discover all `.q`
-names, or automatically add a site just because someone installs or uses it.
-For a website to be visible to other people, its files must already be served
-from a public web origin. For it to open under a `.q` alias, that alias must
-also have a route in a distributed extension build. This build contains only
-`obscura.q`; adding another alias requires updating and distributing the
-extension. A normal user cannot silently change the routes for everybody.
-
-So: other users can see **your public Obscura site** with this build. You can
-see someone else's public site only if it has a public URL and a supported
-`.q` route (or they give you the ordinary public URL). Installing the extension
-alone does not make either person's private or locally hosted files public.
-
-## Why the URL changes
-
-Brave extensions cannot provide a DNS resolver for the browser or install a
-TLS certificate authority. This extension therefore redirects the supported
-`.q` name to the site's real HTTPS origin. Keeping `obscura.q` in the address
-bar would require browser-level QNS support or a local/network resolver and
-HTTPS proxy, which this simplified extension-only build intentionally avoids.
-
-This is a compatibility route to public QStorage content, not universal native
-QNS resolution and not an anonymous Quilibrium proxy. It does not claim that
-the QNS protocol itself currently resolves every `.q` name to a web origin.
-
-## Tests
-
-Run the route checks with Node.js:
-
-```sh
-node tests/test_extension_routes.js
-```
-
-The independent Brave smoke test opens the live site using a temporary browser
-profile and this extension only. It requires Brave and Python `aiohttp`:
-
-```sh
-python3 -m pip install aiohttp
-python3 tests/extension_only_acceptance.py
-```
-
-The test does not touch the regular Brave profile. The extension has no
-QStorage credentials or other administrative secrets.
+Signature verification uses ethers 6.15.0, bundled locally under extension/vendor with its license.
