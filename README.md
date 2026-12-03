@@ -22,6 +22,8 @@ using this convention is unavailable. Visitors use public QNS and QStorage HTTPS
 The original packaged shortcut for obscura.q still opens 0xenos.qstorage.quilibrium.com.
 That legacy shortcut takes precedence and does not exercise the signed lookup.
 
+Legacy v3 QStorage signatures can also be uploaded as `<name>.q.json` at the root of the website bucket matching the name. When the owner directory is unavailable, the extension verifies this record against the current QNS owner and accepts it for 90 days from signing.
+
 ## Verification
 Run `node tests/test_extension_routes.js` for route and signature checks.
 Run `python3 tests/extension_only_acceptance.py` with Brave and aiohttp installed for the

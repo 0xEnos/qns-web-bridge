@@ -29,11 +29,35 @@ const QWeb = (() => {
     const data = await read('https://names.quilibrium.com/resolve/' + label);
     if (data.header?.name !== label || data.header.parent !== null) throw new Error('QNS name unavailable.');
     const owner = data.header.authorityKey;
-    const route = await read(recordURL(owner, name));
-    if (route.name !== name || route.expires <= Date.now()/1000) throw new Error('Missing or expired website record.');
-    const signer = verify(message(name, route.origin, route.expires), route.signature);
+    const directoryURL = recordURL(owner, name);
+    let route;
+    let origin;
+    let signedText;
+    try {
+      route = await read(directoryURL);
+    } catch {
+      // Legacy owners can publish a self-binding in the matching website bucket.
+      origin = 'https://' + label + '.qstorage.quilibrium.com';
+      route = await read(origin + '/' + name + '.json');
+      const now = Math.floor(Date.now() / 1000);
+      if (route?.version !== 3 || route.name !== name || route.destination?.kind !== 'qstorage'
+          || route.destination.bucket !== label || route.authorityKey?.toLowerCase() !== owner.toLowerCase()
+          || !Number.isSafeInteger(route.timestamp) || route.timestamp > now + 300
+          || route.timestamp + 90 * 86400 <= now || !/^[0-9a-f]{32}$/.test(route.nonce)) {
+        throw new Error('Invalid or expired legacy website record.');
+      }
+      const destination = JSON.stringify({bucket: label, kind: 'qstorage'});
+      signedText = ['QNS Web Bridge v3', 'Name: ' + name, 'Destination: ' + destination,
+        'Timestamp: ' + route.timestamp, 'Nonce: ' + route.nonce].join('\n');
+    }
+    if (!signedText) {
+      if (route.name !== name || route.expires <= Date.now()/1000) throw new Error('Missing or expired website record.');
+      origin = route.origin;
+      signedText = message(name, origin, route.expires);
+    }
+    const signer = verify(signedText, route.signature);
     if (signer.toLowerCase() !== owner.toLowerCase()) throw new Error('Website signature does not match the current QNS owner.');
-    const target = new URL(route.origin);
+    const target = new URL(origin);
     target.pathname = url.pathname;
     target.search = url.search;
     target.hash = url.hash;
