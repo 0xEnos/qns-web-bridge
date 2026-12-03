@@ -11,23 +11,12 @@ function normalizeName(value) {
 
 function setStatus(message) { $('status').textContent = message; }
 
-chrome.runtime.sendMessage({type: 'sites'}, response => {
-  if (chrome.runtime.lastError || !response?.sites) return;
-  const options = response.sites
-    .filter(site => NAME.test(String(site || '').toLowerCase()))
-    .map(site => String(site).toLowerCase());
-  $('supported-sites').replaceChildren(...[...new Set(options)].sort().map(name => {
-    const option = document.createElement('option');
-    option.value = name;
-    return option;
-  }));
-});
-
 $('open-form').addEventListener('submit', async event => {
   event.preventDefault();
   try {
     const name = normalizeName($('open-name').value);
-    await chrome.tabs.create({url: 'https://' + name + '/'});
+    const result = await chrome.runtime.sendMessage({type: 'open', name});
+    if (!result?.ok) throw new Error(result?.message || 'Could not open the QNS tab.');
     window.close();
   } catch (error) { setStatus(error.message); }
 });

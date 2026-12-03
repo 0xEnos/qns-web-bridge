@@ -1,6 +1,6 @@
 'use strict';
 
-// QNS Web Sites publication format v1. Only EVM authority keys are supported.
+// Signed website publication formats. Only EVM authority keys are supported.
 const QWeb = (() => {
   const namePattern = /^[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.q$/;
   function recordURL(owner, name) {
@@ -13,6 +13,25 @@ const QWeb = (() => {
     if (!namePattern.test(name) || !/^https:\/\/[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.qstorage\.quilibrium\.com$/.test(origin)
         || !Number.isSafeInteger(expires)) throw new Error('Invalid QStorage route.');
     return ['QNS Web Sites v1', 'Name: ' + name, 'Origin: ' + origin, 'Expires: ' + expires].join('\n');
+  }
+  function websiteOrigin(value) {
+    const url = new URL(value);
+    const labels = url.hostname.split('.');
+    const dnsLabel = /^[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?$/;
+    const suffix = labels.at(-1);
+    if (url.protocol !== 'https:' || url.username || url.password || url.port
+        || url.pathname !== '/' || url.search || url.hash || labels.length < 2
+        || !labels.every(label => dnsLabel.test(label))
+        || !/^[a-z]/.test(suffix) || ['q', 'local', 'localhost', 'internal', 'test', 'example', 'invalid', 'onion'].includes(suffix)) {
+      throw new Error('Enter the HTTPS origin of a public website.');
+    }
+    return url.origin;
+  }
+  function websiteMessage(name, origin, expires) {
+    if (!namePattern.test(name) || websiteOrigin(origin) !== origin || !Number.isSafeInteger(expires)) {
+      throw new Error('Invalid website record.');
+    }
+    return ['QNS Web Sites v2', 'Name: ' + name, 'Origin: ' + origin, 'Expires: ' + expires].join('\n');
   }
   async function readJSON(url) {
     const response = await fetch(url, {credentials:'omit', redirect:'error', cache:'no-store', signal:AbortSignal.timeout(12000)});
@@ -53,7 +72,13 @@ const QWeb = (() => {
     if (!signedText) {
       if (route.name !== name || route.expires <= Date.now()/1000) throw new Error('Missing or expired website record.');
       origin = route.origin;
-      signedText = message(name, origin, route.expires);
+      if (route.version === 2) {
+        signedText = websiteMessage(name, origin, route.expires);
+      } else if (route.version === undefined || route.version === 1) {
+        signedText = message(name, origin, route.expires);
+      } else {
+        throw new Error('Unsupported website record version.');
+      }
     }
     const signer = verify(signedText, route.signature);
     if (signer.toLowerCase() !== owner.toLowerCase()) throw new Error('Website signature does not match the current QNS owner.');
@@ -63,6 +88,6 @@ const QWeb = (() => {
     target.hash = url.hash;
     return target.href;
   }
-  return {message, recordURL, resolve};
+  return {message, websiteOrigin, websiteMessage, recordURL, resolve};
 })();
 if (typeof module !== 'undefined') module.exports = QWeb;

@@ -1,46 +1,81 @@
 'use strict';
 
-// Keep the original Obscura shortcut for existing installations.
-const ROUTES = Object.freeze({
-  'obscura.q': 'https://0xenos.qstorage.quilibrium.com',
-});
+importScripts('vendor/ethers.umd.min.js', 'qweb.js');
 
-function resolveRoute(input) {
-  const source = new URL(input);
-  const host = source.hostname.toLowerCase().replace(/\.$/, '');
-  if (!/^[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.q$/.test(host)) return null;
-  const origin = ROUTES[host];
-  if (!origin) return null;
-  const target = new URL(origin);
-  target.pathname = source.pathname;
-  target.search = source.search;
-  target.hash = source.hash;
-  return target.href;
+const sessions = new Map();
+const qName = /^[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.q$/;
+
+async function openSite(name) {
+  if (typeof name !== 'string' || !qName.test(name)) throw new Error('Enter a .q name.');
+  const url = new URL('https://' + name + '/');
+  const destination = new URL(await QWeb.resolve(url.href));
+  const tab = await chrome.tabs.create({url: 'about:blank'});
+  const target = {tabId: tab.id};
+  try {
+    await chrome.debugger.attach(target, '1.3');
+    sessions.set(tab.id, {origin: url.origin, destination: destination.origin});
+    await chrome.debugger.sendCommand(target, 'Fetch.enable', {
+      patterns: [{urlPattern: url.origin + '/*', requestStage: 'Request'}],
+    });
+    await chrome.tabs.update(tab.id, {url: url.href});
+  } catch (error) {
+    await chrome.tabs.remove(tab.id).catch(() => {});
+    throw error;
+  }
 }
 
-// Brave/Chromium extensions cannot install a resolver or TLS authority. The
-// packaged declarativeNetRequest rule redirects this exact host before DNS;
-// the content is opened from its real public HTTPS origin, so the address bar
-// changes to the QStorage URL. It never intercepts non-.q sites.
-if (typeof chrome !== 'undefined') {
-  // Use the installed extension ID so unpacked and store builds both work.
-  async function installLookupRule() {
-    await chrome.declarativeNetRequest.updateDynamicRules({
-      removeRuleIds: [2],
-      addRules: [{
-        id: 2, priority: 1,
-        condition: {regexFilter: '^(https?://[a-z0-9-]+\\.q/.*)$', excludedRequestDomains: ['obscura.q'], resourceTypes: ['main_frame']},
-        action: {type: 'redirect', redirect: {regexSubstitution: chrome.runtime.getURL('resolve.html') + '#\\1'}},
-      }],
-    });
+function base64(buffer) {
+  const bytes = new Uint8Array(buffer);
+  const chunks = [];
+  for (let offset = 0; offset < bytes.length; offset += 8192) {
+    chunks.push(String.fromCharCode(...bytes.subarray(offset, offset + 8192)));
   }
-  chrome.runtime.onInstalled.addListener(installLookupRule);
-  chrome.runtime.onStartup.addListener(installLookupRule);
-  chrome.runtime.onMessage.addListener((message, sender, reply) => {
-    if (sender.id !== chrome.runtime.id || message?.type !== 'sites') return;
-    reply({sites: Object.keys(ROUTES).sort()});
+  return btoa(chunks.join(''));
+}
+
+async function serve(target, event) {
+  const session = sessions.get(target.tabId);
+  const {request, requestId} = event;
+  const source = new URL(request.url);
+  if (!session || source.origin !== session.origin || !['GET', 'HEAD'].includes(request.method)) {
+    throw new Error('Request is outside the active QNS site or is not read-only.');
+  }
+  const url = new URL(session.destination);
+  url.pathname = source.pathname;
+  url.search = source.search;
+  const response = await fetch(url, {
+    method: request.method, redirect: 'error', credentials: 'omit',
+    signal: AbortSignal.timeout(15000),
+  });
+  const type = response.headers.get('content-type') || 'application/octet-stream';
+  await chrome.debugger.sendCommand(target, 'Fetch.fulfillRequest', {
+    requestId, responseCode: response.status,
+    responseHeaders: [
+      {name: 'Content-Type', value: type},
+      {name: 'Cache-Control', value: 'no-store'},
+      {name: 'Content-Security-Policy', value: "worker-src 'none'; object-src 'none'; base-uri 'self'"},
+    ],
+    body: base64(await response.arrayBuffer()),
   });
 }
 
-// Export only for the lightweight Node tests; Chromium ignores this branch.
-if (typeof module !== 'undefined') module.exports = {resolveRoute};
+chrome.debugger.onEvent.addListener((target, method, event) => {
+  if (method !== 'Fetch.requestPaused') return;
+  serve(target, event).catch(async error => {
+    console.error('QNS request failed', error);
+    await chrome.debugger.sendCommand(target, 'Fetch.failRequest', {
+      requestId: event.requestId, errorReason: 'Failed',
+    }).catch(() => {});
+  });
+});
+
+chrome.debugger.onDetach.addListener(target => sessions.delete(target.tabId));
+chrome.tabs.onRemoved.addListener(tabId => sessions.delete(tabId));
+
+chrome.runtime.onMessage.addListener((message, sender, reply) => {
+  if (sender.id !== chrome.runtime.id || message?.type !== 'open') return;
+  openSite(message.name).then(() => reply({ok: true}), error => {
+    reply({ok: false, message: error.message});
+  });
+  return true;
+});

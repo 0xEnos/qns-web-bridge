@@ -1,8 +1,8 @@
 {
   "manifest_version": 3,
-  "name": "QNS Web Sites",
+  "name": "QNS Web Sites \u2014 address bar prototype",
   "version": "0.8.0",
-  "description": "Open owner-signed QStorage websites from QNS names.",
+  "description": "Open signed QNS websites at their .q address.",
   "icons": {
     "16": "icon16.png",
     "32": "icon32.png",
@@ -10,37 +10,16 @@
     "128": "icon128.png"
   },
   "permissions": [
-    "declarativeNetRequestWithHostAccess"
+    "debugger"
   ],
   "host_permissions": [
-    "*://*.q/*",
-    "https://names.quilibrium.com/*",
-    "https://*.qstorage.quilibrium.com/*"
+    "https://*/*"
   ],
-  "declarative_net_request": {
-    "rule_resources": [
-      {
-        "id": "q_sites",
-        "enabled": true,
-        "path": "redirect_rules.json"
-      }
-    ]
-  },
   "action": {
     "default_title": "QNS Web Sites",
     "default_popup": "popup.html"
   },
   "background": {
     "service_worker": "background.js"
-  },
-  "web_accessible_resources": [
-    {
-      "resources": [
-        "resolve.html"
-      ],
-      "matches": [
-        "<all_urls>"
-      ]
-    }
-  ]
+  }
 }
