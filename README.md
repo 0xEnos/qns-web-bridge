@@ -8,6 +8,13 @@ is outside the current prototype.
 The prototype handles public GET and HEAD requests with relative site resources.
 It does not implement authenticated sessions, form submissions or origin redirects.
 
+## Try stonks.q in Brave
+
+1. On GitHub, choose **Code → Download ZIP** and extract it.
+2. Open `brave://extensions`, turn on **Developer mode**, then choose **Load unpacked** and select the extracted `extension` folder.
+3. Open the extension popup, enter `stonks.q` and click **Open**. Check that the Obscura Exchange page appears and the tab shows `https://stonks.q/`.
+4. Brave displays its debugging banner while the QNS tab is active.
+
 ## Publish a website
 1. Host the website at the root of a public HTTPS origin, on QStorage or a conventional web host. Use the final origin that serves the page directly.
 2. To run the signing page on an HTTPS origin you control, upload `publisher/index.html`, `publisher/publish.js` and `extension/qweb.js` together in one directory. Open the page with the wallet owning your QNS name.
