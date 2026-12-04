@@ -51,8 +51,15 @@ $('pair-form').addEventListener('submit', async event => {
       {type: 'text/html'}));
     download.click();
     setTimeout(() => URL.revokeObjectURL(download.href), 10000);
-    status.textContent = 'Next, upload ' + download.download + ' to ' + origin
-      + ' and open it to sign with your wallet.';
+    const signerURL = origin + '/' + download.download;
+    const selfBucket = origin === 'https://' + name.slice(0, -2) + '.qstorage.quilibrium.com';
+    status.textContent = selfBucket
+      ? '1. Upload ' + download.download + ' to this bucket and open ' + signerURL
+        + '. 2. Sign with the wallet that owns ' + name + '. 3. Upload the downloaded '
+        + name + '.json to this same bucket. No second bucket is needed.'
+      : '1. Upload ' + download.download + ' to ' + origin + ' and open ' + signerURL
+        + '. 2. Sign with the wallet that owns ' + name + '. 3. Upload the downloaded '
+        + name + '.json to the URL shown after signing.';
   } catch (error) {
     status.textContent = error.message;
   }

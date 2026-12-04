@@ -19,8 +19,8 @@ It does not implement authenticated sessions, form submissions or origin redirec
 1. Host your site at the root of a public HTTPS origin, on QStorage or a VPS. Use the final hostname with a valid HTTPS certificate.
 2. In the extension, open **Associate a .q with a website**, enter your QNS name and the bucket name or full HTTPS address, then choose **Download signing page**.
 3. Upload the generated HTML to your website and open it in the browser where your QNS owner wallet is available. Choose **Sign and download record**.
-4. Upload the downloaded JSON to the public QStorage URL shown on the signing page. The bucket is `qweb-<lowercase owner wallet including 0x>` and the file name is the full .q name followed by `.json`. Use an HTTPS endpoint that serves the object directly. Visitors can then resolve the association without a local mapping.
-5. Open the name in another browser profile with the extension installed to verify the publication. Renew before the 90-day expiry.
+4. Upload the downloaded JSON to the exact URL shown on the signing page. If the destination bucket has the same label as the `.q` name (for example, `obscura.q` → bucket `obscura`), the JSON goes into that same bucket beside the website files. No second bucket is needed. For other destinations, the JSON goes in the public `qweb-<owner wallet>` directory bucket shown by the signer.
+5. Open the name in another browser with the extension installed to verify publication. Renew the association before its 90-day expiry.
 
 This is an extension-specific convention. It trusts the official HTTPS QNS resolver at
 names.quilibrium.com to identify the current authority of the bare name. Only top-level
@@ -30,7 +30,7 @@ a record or replay a previously signed, still-valid record but cannot sign a new
 for someone else's wallet. If another party has reserved your directory bucket, publication
 using this convention is unavailable. Visitors use public QNS and QStorage HTTPS services.
 
-Legacy v3 QStorage signatures can also be uploaded as `<name>.q.json` at the root of the website bucket matching the name. When the owner directory is unavailable, the extension verifies this record against the current QNS owner and accepts it for 90 days from signing.
+For a same-name QStorage destination, the signer creates a v3 record in the website bucket. The extension verifies its signature against the current QNS owner and accepts it for 90 days from signing. A transfer of the QNS name invalidates the former owner's record.
 
 ## Verification
 Run `node tests/test_extension_routes.js` for route and signature checks.
