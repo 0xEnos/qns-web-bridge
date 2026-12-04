@@ -1,7 +1,7 @@
 {
   "manifest_version": 3,
   "name": "QNS Web Sites \u2014 address bar prototype",
-  "version": "0.8.0",
+  "version": "0.8.1",
   "description": "Open signed QNS websites at their .q address.",
   "icons": {
     "16": "icon16.png",

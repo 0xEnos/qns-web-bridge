@@ -20,3 +20,40 @@ $('open-form').addEventListener('submit', async event => {
     window.close();
   } catch (error) { setStatus(error.message); }
 });
+
+$('pair-form').addEventListener('submit', async event => {
+  event.preventDefault();
+  const status = $('pair-status');
+  try {
+    const name = normalizeName($('pair-name').value);
+    const destination = $('pair-destination').value.trim();
+    const bucket = /^[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?$/i.test(destination);
+    const origin = QWeb.websiteOrigin(bucket
+      ? 'https://' + destination.toLowerCase() + '.qstorage.quilibrium.com'
+      : destination);
+    const [html, ...scripts] = await Promise.all([
+      'publish.html', 'qweb.js', 'publish.js',
+    ].map(async file => {
+      const response = await fetch(chrome.runtime.getURL(file));
+      if (!response.ok) throw new Error('Could not prepare the signing page.');
+      return response.text();
+    }));
+    const page = new DOMParser().parseFromString(html, 'text/html');
+    page.getElementById('name').setAttribute('value', name);
+    page.getElementById('origin').setAttribute('value', origin);
+    page.querySelectorAll('script').forEach((script, index) => {
+      script.removeAttribute('src');
+      script.textContent = scripts[index];
+    });
+    const download = document.createElement('a');
+    download.download = 'sign-' + name + '.html';
+    download.href = URL.createObjectURL(new Blob(['<!doctype html>\n', page.documentElement.outerHTML],
+      {type: 'text/html'}));
+    download.click();
+    setTimeout(() => URL.revokeObjectURL(download.href), 10000);
+    status.textContent = 'Next, upload ' + download.download + ' to ' + origin
+      + ' and open it to sign with your wallet.';
+  } catch (error) {
+    status.textContent = error.message;
+  }
+});

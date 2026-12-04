@@ -19,9 +19,21 @@
         <div class="row"><input id="open-name" placeholder="stonks.q" autocomplete="off" spellcheck="false" required><button class="primary" type="submit">Open</button></div>
       </form>
     </section>
-    <p class="status">New names need a website record signed by the QNS owner.</p>
+    <details class="panel">
+      <summary>Associate a .q with a website</summary>
+      <form id="pair-form">
+        <label for="pair-name">Your .q name</label>
+        <input id="pair-name" placeholder="mysite.q" autocomplete="off" spellcheck="false" required>
+        <label for="pair-destination">QStorage bucket or VPS HTTPS address</label>
+        <input id="pair-destination" placeholder="my-bucket or https://www.mysite.com" autocomplete="off" spellcheck="false" required>
+        <button class="primary pair-button" type="submit">Download signing page</button>
+        <p class="status">Upload the signing page to your website, then open it with the wallet that owns your .q.</p>
+        <p id="pair-status" class="status" role="status"></p>
+      </form>
+    </details>
     <p id="status" class="status" role="status"></p>
   </main>
+  <script src="qweb.js"></script>
   <script src="popup.js"></script>
 </body>
 </html>

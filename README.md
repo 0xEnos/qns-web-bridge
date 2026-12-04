@@ -16,11 +16,11 @@ It does not implement authenticated sessions, form submissions or origin redirec
 4. Brave displays its debugging banner while the QNS tab is active.
 
 ## Publish a website
-1. Host the website at the root of a public HTTPS origin, on QStorage or a conventional web host. Use the final origin that serves the page directly.
-2. To run the signing page on an HTTPS origin you control, upload `publisher/index.html`, `publisher/publish.js` and `extension/qweb.js` together in one directory. Open the page with the wallet owning your QNS name.
-3. Enter the .q name and the full HTTPS origin. Sign the displayed wallet message and download the JSON. This is a message signature, not a blockchain transaction.
-4. Upload the JSON to the exact public QStorage URL shown on the signing page. The directory bucket is `qweb-<lowercase owner wallet including 0x>` and the object key is the full name plus `.json`. You need write access to that bucket. Use a QStorage HTTPS endpoint that serves the object directly.
-5. Test in another Brave profile with only the extension. Renew before the 90-day expiry. After an ownership transfer the new owner publishes a fresh record in their own bucket.
+1. Host your site at the root of a public HTTPS origin, on QStorage or a VPS. Use the final hostname with a valid HTTPS certificate.
+2. In the extension, open **Associate a .q with a website**, enter your QNS name and the bucket name or full HTTPS address, then choose **Download signing page**.
+3. Upload the generated HTML to your website and open it in the browser where your QNS owner wallet is available. Choose **Sign and download record**.
+4. Upload the downloaded JSON to the public QStorage URL shown on the signing page. The bucket is `qweb-<lowercase owner wallet including 0x>` and the file name is the full .q name followed by `.json`. Use an HTTPS endpoint that serves the object directly. Visitors can then resolve the association without a local mapping.
+5. Open the name in another browser profile with the extension installed to verify the publication. Renew before the 90-day expiry.
 
 This is an extension-specific convention. It trusts the official HTTPS QNS resolver at
 names.quilibrium.com to identify the current authority of the bare name. Only top-level
